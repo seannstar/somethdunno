@@ -5,7 +5,7 @@ on:
 
 jobs:
   macos:
-    runs-on: windows-latest # macOS 26 (Apple Silicon / arm64)
+    runs-on: macos-15 # macOS 26 (Apple Silicon / arm64)
     timeout-minutes: 60 # Bump up to 360 max if needed
     steps:
       - name: Connect to Tailscale
