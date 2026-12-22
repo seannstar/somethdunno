@@ -1,0 +1,42 @@
+name: Temporary macOS Session (VNC)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest # macOS 26 (Apple Silicon / arm64)
+    timeout-minutes: 60 # Bump up to 360 max if needed
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Create admin user & enable Screen Sharing (VNC)
+        env:
+          VNC_USER: vncadmin
+          VNC_PASS: ${{ secrets.VNC_PASSWORD }}
+        run: |
+          # Create a temporary admin account with a known password
+          sudo sysadminctl -addUser "$VNC_USER" -fullName "VNC Admin" -password "$VNC_PASS" -admin
+
+          # Configure Remote Management / Screen Sharing
+          sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart \
+            -activate \
+            -configure -allowAccessFor -allUsers -privs -all \
+            -configure -clientopts -setvnclegacy -vnclegacy yes \
+            -restart -agent -console
+
+          # Enable and start the Screen Sharing daemon (port 5900)
+          sudo defaults write /var/db/launchd.db/com.apple.launchd/overrides.plist com.apple.screensharing -dict Disabled -bool false
+          sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist || true
+
+          # Print connection info
+          TS_IP=$(tailscale ip -4)
+          echo "Tailscale IP: $TS_IP"
+          echo "VNC Address:  $TS_IP:5900"
+          echo "Username:     $VNC_USER"
+          echo "Cancel this workflow run when you're done."
+
+          sleep 3600
