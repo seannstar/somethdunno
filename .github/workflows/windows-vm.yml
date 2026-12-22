@@ -1,0 +1,36 @@
+name: Temporary Windows Session (RDP)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60 # Bump up to 360 max if needed
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Create admin user & enable Remote Desktop (RDP)
+        env:
+          RDP_USER: rdpadmin
+          RDP_PASS: ${{ secrets.VNC_PASSWORD }}
+        run: |
+          # Create a temporary admin account
+          net user $env:RDP_USER $env:RDP_PASS /add
+          net localgroup Administrators $env:RDP_USER /add
+
+          # Enable Remote Desktop and allow it through the firewall
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+          # Print connection info
+          $TS_IP = tailscale ip -4
+          Write-Host "Tailscale IP: $TS_IP"
+          Write-Host "RDP Address:  $TS_IP"
+          Write-Host "Username:     $env:RDP_USER"
+          Write-Host "Cancel this workflow run when you're done."
+
+          Start-Sleep -Seconds 3600
